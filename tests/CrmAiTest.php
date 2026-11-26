@@ -152,6 +152,25 @@ class CrmAiTest extends TestCase
         $this->assertNull(session('_old_input.body'));
     }
 
+    public function test_multilingual_widget_renders_source_and_target_mapping_and_authorizes_the_full_translation_snapshot(): void
+    {
+        $this->login();
+        app(CrmAi::class)->installSigningKey();
+        $html = Blade::render('<x-crm-ai::writer form="#article" :fields="$fields" :languages="$languages" :fields-by-locale="$localized" />', [
+            'fields' => ['Title' => '#en-title', 'Content' => '#en-body'],
+            'languages' => ['source' => 'en', 'targets' => ['vi']],
+            'localized' => ['vi' => ['Title' => '#vi-title', 'Content' => '#vi-body']],
+        ]);
+        $this->assertStringContainsString('"source":"en"', $html);
+        $this->assertStringContainsString('"targets":["vi"]', $html);
+        $this->assertStringContainsString('fieldsByLocale:', $html);
+        $this->assertStringContainsString('#vi-body', $html);
+        $body = json_encode(['model' => 'model', 'keyword' => 'article', 'languages' => ['source' => 'en', 'targets' => ['vi']],
+            'locale' => 'vi', 'translation_source' => ['Title' => 'Approved', 'Content' => '<p>'.str_repeat('reviewed text ', 2000).'</p>']]);
+        $this->assertGreaterThan(16000, strlen($body));
+        $this->postJson('/crm-ai/authorize', ['body' => $body, 'id' => 'translation'])->assertOk();
+    }
+
     public function test_http_client_signs_the_actual_body_and_idempotency_header(): void
     {
         $crm = app(CrmAi::class);

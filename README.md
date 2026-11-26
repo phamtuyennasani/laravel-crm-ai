@@ -18,7 +18,7 @@ Sau khi package có trên Packagist, có thể bỏ lệnh cấu hình repositor
 
 ### Cài bằng ZIP artifact
 
-Đặt file `nodeservice-laravel-crm-ai-1.0.0.zip` vào thư mục `packages` của website, rồi chạy tại thư mục chứa `artisan`.
+Đặt file `nodeservice-laravel-crm-ai-1.1.0.zip` vào thư mục `packages` của website, rồi chạy tại thư mục chứa `artisan`.
 
 ```bash
 composer config repositories.crm-ai artifact ./packages
@@ -121,11 +121,15 @@ Repo giữ nguyên giấy phép `proprietary`. Phiên bản Composer được l�
 Trước khi phát hành bản mới, chạy `composer validate --strict` và `composer test`, commit mã nguồn, rồi tạo và đẩy tag phiên bản, ví dụ:
 
 ```bash
-git tag -a v1.0.1 -m "Release v1.0.1"
+git tag -a v1.1.1 -m "Release v1.1.1"
 git push origin main
-git push origin v1.0.1
+git push origin v1.1.1
 ```
 
-Để đăng ký package sau này, gửi URL `https://github.com/phamtuyennasani/laravel-crm-ai` tại [Packagist Submit](https://packagist.org/packages/submit). Bản `v1.0.0` đã có sẵn trong repo. Sau khi đăng ký, cấu hình cập nhật tự động trên Packagist theo tài khoản của bạn. Quyền sử dụng mã nguồn tiếp tục theo giấy phép hiện tại.
+Để đăng ký package sau này, gửi URL `https://github.com/phamtuyennasani/laravel-crm-ai` tại [Packagist Submit](https://packagist.org/packages/submit). Bản `v1.1.0` đã có sẵn trong repo. Sau khi đăng ký, cấu hình cập nhật tự động trên Packagist theo tài khoản của bạn. Quyền sử dụng mã nguồn tiếp tục theo giấy phép hiện tại.
 
 GitHub source ZIP lấy phiên bản qua tag. Nếu cần ZIP artifact để cài offline, chạy `composer archive` tại tag phát hành và đổi trường `version` trong `composer.json` của bản artifact thành đúng số phiên bản trước khi đóng gói; giữ repo Git không có trường này.
+
+## Đa ngôn ngữ
+
+Từ phiên bản 1.1.0, cấu hình `languages: {source, targets}` trong AIConfig và mapping theo locale. Viết, duyệt bản gốc trước rồi tạo từng bản dịch từ nội dung đã chỉnh trên form. Mỗi bản dùng một job/lượt riêng; bản dịch không ghi đè bản gốc. [Hướng dẫn và ví dụ Laravel/PHP đầy đủ](docs/multilingual.md).

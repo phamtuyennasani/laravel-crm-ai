@@ -15,13 +15,14 @@ class CrmAiController
     {
         abort_unless($crm->enabled() && $crm->canWrite(), 403);
         $validator = Validator::make($request->all(), [
-            'body' => ['required', 'string', 'max:16000', 'json'],
+            'body' => ['required', 'string', 'max:524288', 'json'],
             'id' => ['required', 'string', 'max:160', 'regex:/\A[\x21-\x7e]+\z/'],
         ]);
         if ($validator->fails()) {
             return response()->json(['message' => 'Yêu cầu cấp chữ ký không hợp lệ.', 'errors' => $validator->errors()], 422);
         }
         $input = $validator->validated();
+        abort_if(strlen($input['body']) > 524288, 413);
         $payload = json_decode($input['body'], true, 512, JSON_THROW_ON_ERROR);
         abort_unless(is_array($payload) && isset($payload['keyword'], $payload['model']) && ! array_is_list($payload), 422);
         abort_unless($crm->scriptUrl() !== null, 503, 'Kết nối CRM chưa được cấu hình đầy đủ.');

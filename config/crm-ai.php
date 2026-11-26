@@ -8,6 +8,8 @@ return [
     'connection_path' => storage_path('app/private/crm-widget.json'),
     'signing_key_path' => storage_path('app/private/crm-signing.pem'),
     'credentials_path' => storage_path('app/private/crm-ai-credentials.enc'),
+    // Set ['source' => 'en', 'targets' => ['vi', 'ja']] from the host website.
+    'languages' => null,
     'own' => [
         'base_url' => env('CRM_AI_BASE_URL'),
         'api_key' => env('CRM_AI_API_KEY'),

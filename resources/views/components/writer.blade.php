@@ -1,4 +1,4 @@
-@props(['form', 'fields', 'id' => null])
+@props(['form', 'fields', 'id' => null, 'languages' => null, 'fieldsByLocale' => []])
 @php($crm = app(\NodeService\CrmAi\CrmAi::class))
 @if ($crm->canWrite() && $crm->scriptUrl())
 @php($mountId = $id ?: 'crm-ai-'.\Illuminate\Support\Str::uuid())
@@ -16,6 +16,8 @@
         try {
             window.AIWriter.mount({
                 mount: '#' + @json($mountId), form: @json($form), fields: @json($fields),
+                languages: @json($languages ?? config('crm-ai.languages')),
+                fieldsByLocale: @json($fieldsByLocale),
                 base_url: @json($credentials['base_url']),
                 api_key: @json($credentials['api_key']),
                 model: @json($credentials['model'])
