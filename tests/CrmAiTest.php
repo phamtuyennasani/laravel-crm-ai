@@ -184,4 +184,17 @@ class CrmAiTest extends TestCase
             return openssl_verify($message, base64_decode(strtr($signature, '-_', '+/')), $crm->publicSigningKey(), OPENSSL_ALGO_SHA256) === 1;
         });
     }
+
+    public function test_language_templates_render_without_repeated_locale_mappings(): void
+    {
+        $this->login();
+        $html = Blade::render('<x-crm-ai::writer form="#article" :fields="$fields" :languages="$languages" />', [
+            'fields' => ['Title' => '[name="name[$lang]"]', 'Content' => '[name="content[$lang]"]'],
+            'languages' => ['source' => 'en', 'targets' => ['vi', 'ja']],
+        ]);
+        $this->assertStringContainsString('name[$lang]', $html);
+        $this->assertStringContainsString('content[$lang]', $html);
+        $this->assertStringContainsString('"source":"en"', $html);
+        $this->assertStringContainsString('"targets":["vi","ja"]', $html);
+    }
 }
