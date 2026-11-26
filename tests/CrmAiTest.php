@@ -197,4 +197,15 @@ class CrmAiTest extends TestCase
         $this->assertStringContainsString('"source":"en"', $html);
         $this->assertStringContainsString('"targets":["vi","ja"]', $html);
     }
+
+    public function test_article_identity_can_be_restored_from_a_saved_website_record(): void
+    {
+        $this->login();
+        $html = Blade::render('<x-crm-ai::writer form="#article" :fields="$fields" article-ref="news:123" :source-job-id="$source" />', [
+            'fields' => ['Title' => '#title'], 'source' => self::SITE,
+        ]);
+        $this->assertStringContainsString('articleRef: "news:123"', $html);
+        $this->assertStringContainsString('sourceJobId: "'.self::SITE.'"', $html);
+        $this->assertStringNotContainsString(self::TOKEN, $html);
+    }
 }
