@@ -24,8 +24,10 @@
                 <label>Model <input name="model" maxlength="160" value="{{ old('model', $settings['model']) }}"></label>
                 @error('model', 'crmAi')<span role="alert">{{ $message }}</span>@enderror
             </p>
-            <p><label><input type="checkbox" name="remove_credentials" value="1"> Xóa cấu hình key riêng khi lưu</label></p>
             <button type="submit">Lưu cấu hình AI</button>
+            @if ($settings['has_api_key'] || $settings['decryption_failed'])
+                <button type="submit" name="remove_credentials" value="1" formnovalidate>Xóa cấu hình key riêng</button>
+            @endif
         </form>
     @endif
 </section>

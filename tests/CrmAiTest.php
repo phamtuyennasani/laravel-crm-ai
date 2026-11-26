@@ -107,8 +107,48 @@ class CrmAiTest extends TestCase
         $this->assertSame('changed-model', app(CrmAi::class)->credentials()['model']);
         $html = Blade::render('<x-crm-ai::settings />');
         $this->assertStringNotContainsString($fields['api_key'], $html);
+        preg_match_all('/<input[^>]+name="([^"]+)"/', $html, $inputs);
+        $this->assertSame(['base_url', 'api_key', 'model'], array_values(array_diff($inputs[1], ['_token', '_method'])));
         $this->put('/crm-ai/settings', ['remove_credentials' => true])->assertRedirect();
         $this->assertSame([], app(CrmAi::class)->credentials());
+    }
+
+    public function test_one_env_setting_connects_the_signed_client_using_the_raw_token(): void
+    {
+        config([
+            'crm-ai.enabled' => null, 'crm-ai.url' => null, 'crm-ai.site_id' => null,
+            'crm-ai.token' => 'https://crm.example.test|'.self::SITE.'|'.self::TOKEN,
+        ]);
+        $this->assertFileDoesNotExist($this->directory.'/config/crm-ai.php');
+        $this->artisan('crm-ai:public-key')->assertSuccessful();
+        $crm = app(CrmAi::class);
+        Http::fake(['https://crm.example.test/v1/models' => Http::response([])]);
+        $crm->http()->get('/v1/models')->throw();
+        Http::assertSent(function ($request) use ($crm) {
+            [$created, $nonce, $signature] = explode('.', $request->header('X-Site-Proof')[0]);
+            $message = implode("\n", ['site-request-v1', self::SITE, hash('sha256', self::TOKEN),
+                'GET', '/v1/models', '', hash('sha256', ''), '', '', $created, $nonce]);
+
+            return $request->hasHeader('Authorization', 'Bearer '.self::TOKEN)
+                && openssl_verify($message, base64_decode(strtr($signature, '-_', '+/')), $crm->publicSigningKey(), OPENSSL_ALGO_SHA256) === 1;
+        });
+        $this->login();
+        $html = Blade::render('<x-crm-ai::writer form="#form" :fields="[]" />');
+        $this->assertStringContainsString('https://crm.example.test/widget/v1/ai-writer.js?site='.self::SITE, $html);
+        $this->assertStringNotContainsString(self::TOKEN, $html);
+        config(['crm-ai.enabled' => false]);
+        $this->assertNull($crm->scriptUrl());
+    }
+
+    public function test_invalid_connection_values_fail_closed_with_legacy_settings_present(): void
+    {
+        $crm = app(CrmAi::class);
+        foreach (['http://crm.example.test', 'https://user:pass@crm.example.test', 'https://crm.example.test/path', 'https://crm.example.test?other=1'] as $url) {
+            config(['crm-ai.token' => $url.'|'.self::SITE.'|'.self::TOKEN]);
+            $this->assertFalse($crm->enabled(), $url);
+            $this->assertNull($crm->connection('url'));
+            $this->assertNull($crm->scriptUrl());
+        }
     }
 
     public function test_invalid_credentials_are_rejected_and_unreadable_storage_can_be_replaced_explicitly(): void

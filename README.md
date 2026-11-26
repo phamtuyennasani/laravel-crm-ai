@@ -10,29 +10,42 @@ Trong lúc package chưa được đăng ký trên Packagist, chạy tại thư 
 
 ```bash
 composer config repositories.crm-ai vcs https://github.com/phamtuyennasani/laravel-crm-ai
-composer require nodeservice/laravel-crm-ai:^1.0
-php artisan crm-ai:install --configure
+composer require nodeservice/laravel-crm-ai:^1.3
 ```
 
 Sau khi package có trên Packagist, có thể bỏ lệnh cấu hình repository và cài trực tiếp bằng `composer require`.
 
 ### Cài bằng ZIP artifact
 
-Đặt file `nodeservice-laravel-crm-ai-1.2.0.zip` vào thư mục `packages` của website, rồi chạy tại thư mục chứa `artisan`.
+Đặt file `nodeservice-laravel-crm-ai-1.3.0.zip` vào thư mục `packages` của website, rồi chạy tại thư mục chứa `artisan`.
 
 ```bash
 composer config repositories.crm-ai artifact ./packages
-composer require nodeservice/laravel-crm-ai:^1.0
-php artisan crm-ai:install --configure
+composer require nodeservice/laravel-crm-ai:^1.3
 ```
 
-Lệnh hỏi URL CRM, Website ID và token bằng ô nhập ẩn. Package tự đăng ký provider, tạo `config/crm-ai.php`, kho cấu hình mã hóa và khóa ký P-256. Lệnh cài có thể chạy lại. Bản phân phối ZIP dùng Composer artifact repository, phù hợp sao chép sang nhiều website hoặc đưa vào repository Composer nội bộ.
+### Kết nối bằng một dòng `.env`
 
-Lưu khóa công khai được in ra tại **CRM → Website → Kết nối API → Đăng ký khóa ký**. Có thể lấy lại bằng `php artisan crm-ai:public-key`. Khi đã đăng ký, CRM yêu cầu chữ ký cho từng yêu cầu. Giữ token và khóa riêng trong `storage/app/private`, sao lưu cùng dữ liệu cấu hình website.
+Trong **CRM → Website → Kết nối API**, cấp token và bấm **Sao chép .env**. Dán vào file `.env` trên máy chủ Laravel. Dòng này mang URL CRM, ID website và token theo thứ tự sau.
+
+```dotenv
+CRM_SITE_TOKEN="https://crm.example.com|<website-id>|<site-token>"
+```
+
+Package tự đọc dòng này và đăng ký provider, route và kho cấu hình mặc định. Nếu ứng dụng dùng cache cấu hình, chạy `php artisan config:cache` sau khi đổi token.
+
+Trước lần viết đầu tiên, chạy `php artisan crm-ai:public-key` và dán khóa được in ra tại **CRM → Website → Kết nối API → Đăng ký khóa ký**. Lệnh tạo khóa máy chủ nếu chưa có. Khi đổi token cho cùng website, dùng lại khóa đã đăng ký.
 
 ## Phân quyền
 
-Đặt quyền viết và quyền quản lý cấu hình theo hệ thống quyền của website trong `config/crm-ai.php`.
+Package mặc định kiểm tra hai Gate `crm-ai.write` và `crm-ai.manage`. Định nghĩa chúng trong `AppServiceProvider::boot()` theo quyền biên tập và quản trị hiện có. Ví dụ với ứng dụng đã có hai quyền tương ứng:
+
+```php
+\Illuminate\Support\Facades\Gate::define('crm-ai.write', fn ($user) => $user->can('articles.update'));
+\Illuminate\Support\Facades\Gate::define('crm-ai.manage', fn ($user) => $user->can('settings.update'));
+```
+
+Nếu muốn trỏ trực tiếp tới tên quyền hiện có, chạy `php artisan vendor:publish --tag=crm-ai-config` rồi sửa `abilities` trong `config/crm-ai.php`.
 
 ```php
 'abilities' => [
@@ -41,7 +54,7 @@ Lưu khóa công khai được in ra tại **CRM → Website → Kết nối API
 ],
 ```
 
-Nếu website dùng Gate riêng, định nghĩa `crm-ai.write` và `crm-ai.manage` trong `AppServiceProvider` theo chính sách biên tập của ứng dụng. Giá trị mặc định chỉ cấp quyền khi các Gate này cho phép. Route mặc định dùng middleware `web`, `auth`, CSRF và giới hạn tần suất cấp chữ ký. Có thể thêm guard hoặc middleware riêng trong `routes.middleware`.
+Route mặc định dùng middleware `web`, `auth` và CSRF. Có thể thêm guard hoặc middleware riêng trong `routes.middleware`.
 
 ## Gắn vào form bài viết
 
@@ -73,7 +86,9 @@ Thêm component sau ngoài các form khác trên trang cấu hình đã đăng n
 <x-crm-ai::settings />
 ```
 
-Package mặc định mã hóa cấu hình riêng bằng Laravel `APP_KEY` vào `storage/app/private/crm-ai-credentials.enc`. Cài đặt mặc định hoạt động độc lập với database của ứng dụng. Để trống API key khi lưu sẽ giữ key hiện tại. Chọn xóa để gỡ cấu hình riêng. Khi chuyển máy, giữ `APP_KEY` cùng file cấu hình hoặc nhập lại key.
+Component có ba ô. `base_url` là địa chỉ HTTPS của nhà cung cấp OpenAI Compatible, thường kết thúc bằng `/v1`. `api_key` là key của nhà cung cấp và `model` là mã model. Để trống API key khi sửa để giữ key đang lưu. Tài khoản có quyền `crm-ai.manage` (hoặc quyền đã cấu hình trong `abilities.manage`) được thấy và lưu form.
+
+Package mã hóa cấu hình bằng Laravel `APP_KEY` vào `storage/app/private/crm-ai-credentials.enc`. Form dùng kho file ngay sau khi cài Composer. Nếu tự dựng giao diện admin, dùng ba ô cùng tên, gửi `PUT` đến `route('crm-ai.settings.update')` với `@csrf` và `@method('PUT')`. Dùng `app(\NodeService\CrmAi\CrmAi::class)->form()` để lấy URL, model và trạng thái có key. Trường `api_key` luôn để trống khi render.
 
 Với website đã có cột cấu hình mã hóa, có thể cấu hình `credentials.model`, `credentials.id` và `credentials.attribute`. Lệnh `crm-ai:install` chỉ thêm cột khi chưa tồn tại. `credentials.id` mặc định `1`, giá trị `null` dùng bản ghi đầu tiên để tương thích module BaseCodeAW cũ. Provider tự bổ sung cast mã hóa và ẩn thuộc tính này khi serialize model. Có thể bind interface `NodeService\CrmAi\Contracts\CredentialsStore` để dùng kho cấu hình của ứng dụng.
 
@@ -100,7 +115,7 @@ HTTP client tự gửi Bearer token và ký đúng method, path/query, body, `Id
 
 ## Cấu hình server và cache
 
-Có thể dùng `CRM_WIDGET_ENABLED`, `CRM_API_URL`, `CRM_SITE_ID`, `CRM_SITE_TOKEN` trên server để ghi đè file cấu hình kết nối. `crm-ai:install --configure` lưu vào file riêng, nên các biến môi trường đã đặt sẽ tiếp tục được ưu tiên. File kết nối mặc định `storage/app/private/crm-widget.json` và khóa ký mặc định `storage/app/private/crm-signing.pem` khớp module BaseCodeAW trước đây.
+Các website dùng token gốc vẫn có thể đặt `CRM_WIDGET_ENABLED`, `CRM_API_URL`, `CRM_SITE_ID`, `CRM_SITE_TOKEN` hoặc dùng file riêng do `crm-ai:install --configure` tạo. Với dòng kết nối 1.3, URL và ID lấy từ chính dòng đó. `CRM_WIDGET_ENABLED=false` vẫn có thể dùng để tắt widget. Khóa ký mặc định nằm tại `storage/app/private/crm-signing.pem`.
 
 Sau khi sửa cấu hình hoặc nâng cấp package, làm mới config, route và view cache theo quy trình triển khai Laravel. Khi thay khóa ký, đăng ký lại khóa công khai trong CRM. Việc đăng ký hoặc đổi khóa yêu cầu phiên quản trị CRM và xác nhận mật khẩu.
 
@@ -121,12 +136,12 @@ Repo giữ nguyên giấy phép `proprietary`. Phiên bản Composer được l�
 Trước khi phát hành bản mới, chạy `composer validate --strict` và `composer test`, commit mã nguồn, rồi tạo và đẩy tag phiên bản, ví dụ:
 
 ```bash
-git tag -a v1.2.1 -m "Release v1.2.1"
+git tag -a v1.3.1 -m "Release v1.3.1"
 git push origin main
-git push origin v1.2.1
+git push origin v1.3.1
 ```
 
-Để đăng ký package sau này, gửi URL `https://github.com/phamtuyennasani/laravel-crm-ai` tại [Packagist Submit](https://packagist.org/packages/submit). Bản `v1.2.0` đã có sẵn trong repo. Sau khi đăng ký, cấu hình cập nhật tự động trên Packagist theo tài khoản của bạn. Quyền sử dụng mã nguồn tiếp tục theo giấy phép hiện tại.
+Để đăng ký package sau này, gửi URL `https://github.com/phamtuyennasani/laravel-crm-ai` tại [Packagist Submit](https://packagist.org/packages/submit). Sau khi đăng ký, cấu hình cập nhật tự động trên Packagist theo tài khoản của bạn. Quyền sử dụng mã nguồn tiếp tục theo giấy phép hiện tại.
 
 GitHub source ZIP lấy phiên bản qua tag. Nếu cần ZIP artifact để cài offline, chạy `composer archive` tại tag phát hành và đổi trường `version` trong `composer.json` của bản artifact thành đúng số phiên bản trước khi đóng gói; giữ repo Git không có trường này.
 

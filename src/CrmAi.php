@@ -19,6 +19,15 @@ class CrmAi
 
     public function connection(string $key): mixed
     {
+        $token = config('crm-ai.token');
+        if (is_string($token) && str_contains($token, '|')) {
+            $connection = $this->parseConnectionToken($token);
+
+            return $key === 'enabled'
+                ? $connection !== null && filter_var(config('crm-ai.enabled') ?? true, FILTER_VALIDATE_BOOLEAN)
+                : ($connection[$key] ?? null);
+        }
+
         $configured = config('crm-ai.'.$key);
         if ($configured !== null) {
             return $configured;
@@ -26,6 +35,31 @@ class CrmAi
         $path = config('crm-ai.connection_path');
         $private = is_file($path) ? json_decode(file_get_contents($path), true) : [];
         return is_array($private) ? ($private[$key] ?? null) : null;
+    }
+
+    private function parseConnectionToken(string $value): ?array
+    {
+        [$url, $site, $token] = array_pad(explode('|', $value, 3), 3, '');
+        if (! Str::isUuid($site) || ! preg_match('/\\A[A-Za-z0-9_-]{16,256}\\z/', $token)
+            || preg_match('/[\\x00-\\x20\\x7f\\\\\\\\]/', $url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        if (! is_array($parts) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['query']) || isset($parts['fragment'])
+            || ! in_array($parts['path'] ?? '', ['', '/'], true)) {
+            return null;
+        }
+
+        $local = app()->environment('local', 'testing')
+            && in_array($parts['host'], ['localhost', '127.0.0.1', '[::1]'], true);
+        $scheme = $parts['scheme'] ?? '';
+        if ($scheme !== 'https' && ! ($local && $scheme === 'http')) {
+            return null;
+        }
+
+        return ['url' => rtrim($url, '/'), 'site_id' => $site, 'token' => $token];
     }
 
     public function enabled(): bool
